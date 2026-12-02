@@ -322,12 +322,14 @@ function initNextLot(state) {
     isTeamEligibleForBid(state, code, player, BASE_PRICE)
   );
 
+  const passedTeams = rotatedOrder.filter(code => !activeTeams.includes(code));
+
   state.currentLot = {
     player,
     currentBid: BASE_PRICE,
     highestBidder: null,
     activeTeams,
-    passedTeams: [],
+    passedTeams,
     turnOrder: rotatedOrder,
     turnIndex: 0,
     botMaxBids,
@@ -340,16 +342,11 @@ function initNextLot(state) {
     ]
   };
 
-  rotatedOrder.forEach(code => {
-    if (!activeTeams.includes(code)) {
-      state.currentLot.passedTeams.push(code);
-    }
-  });
-
   saveState(state);
 }
 
 function advanceTurnPointer(lot) {
+  if (!lot || !Array.isArray(lot.turnOrder) || lot.turnOrder.length === 0) return null;
   const len = lot.turnOrder.length;
   for (let i = 1; i <= len; i++) {
     const idx = (lot.turnIndex + i) % len;
@@ -362,33 +359,21 @@ function advanceTurnPointer(lot) {
   return null;
 }
 
-function pruneIneligibleTeams(state) {
+function finalizeLot(state, outcome) {
   const lot = state.currentLot;
   if (!lot || lot.status !== 'BIDDING') return;
-  const reqBid = getNextRequiredBid(lot);
 
-  lot.activeTeams = lot.activeTeams.filter(code => {
-    if (code === lot.highestBidder) return true;
-    const ok = isTeamEligibleForBid(state, code, lot.player, reqBid);
-    if (!ok && !lot.passedTeams.includes(code)) {
-      lot.passedTeams.push(code);
-      lot.feed.unshift({ type: 'pass', text: `${code} out (cap reached)` });
-    }
-    return ok;
-  });
-}
+  const finishedPlayer = state.queue.length > 0 && state.queue[0].name === lot.player.name
+    ? state.queue.shift()
+    : lot.player;
 
-function checkLotResolution(state) {
-  const lot = state.currentLot;
-  if (!lot || lot.status !== 'BIDDING') return false;
-
-  pruneIneligibleTeams(state);
-
-  if (!lot.highestBidder && lot.activeTeams.length === 0) {
+  if (outcome === 'UNSOLD') {
     lot.status = 'UNSOLD';
-    lot.feed.unshift({ type: 'unsold', text: `UNSOLD — ${lot.player.name}` });
-    const finishedPlayer = state.queue.shift();
-    state.unsoldPool.push(finishedPlayer);
+    lot.activeTeams = [];
+    lot.feed.unshift({ type: 'unsold', text: `UNSOLD — ${finishedPlayer.name}` });
+    if (!state.unsoldPool.some(u => u.name === finishedPlayer.name)) {
+      state.unsoldPool.push(finishedPlayer);
+    }
     state.history.unshift({
       player: finishedPlayer.name,
       overseas: finishedPlayer.overseas,
@@ -398,47 +383,71 @@ function checkLotResolution(state) {
       price: 0,
       pass: state.passNumber
     });
-    saveState(state);
-    return true;
-  }
-
-  const challengers = lot.activeTeams.filter(c => c !== lot.highestBidder);
-  if (lot.highestBidder && challengers.length === 0) {
+  } else if (outcome === 'SOLD' && lot.highestBidder) {
     const winnerCode = lot.highestBidder;
     const winnerTeam = state.teams[winnerCode];
     const finalPrice = roundMoney(lot.currentBid);
-    const soldPlayer = state.queue.shift();
 
-    if (!state.soldPlayers.some(sp => sp.name === soldPlayer.name)) {
-      winnerTeam.budget = roundMoney(winnerTeam.budget - finalPrice);
+    if (!state.soldPlayers.some(sp => sp.name === finishedPlayer.name)) {
+      winnerTeam.budget = roundMoney(Math.max(0, winnerTeam.budget - finalPrice));
       winnerTeam.totalCount += 1;
-      if (soldPlayer.overseas) winnerTeam.overseasCount += 1;
+      if (finishedPlayer.overseas) winnerTeam.overseasCount += 1;
       winnerTeam.bought.push({
-        name: soldPlayer.name,
-        overseas: soldPlayer.overseas,
-        role: soldPlayer.role,
+        name: finishedPlayer.name,
+        overseas: finishedPlayer.overseas,
+        role: finishedPlayer.role,
         price: finalPrice
       });
-      state.soldPlayers.push({ name: soldPlayer.name, team: winnerCode, price: finalPrice });
+      state.soldPlayers.push({
+        name: finishedPlayer.name,
+        team: winnerCode,
+        price: finalPrice
+      });
     }
 
     lot.status = 'SOLD';
+    lot.activeTeams = [];
     lot.feed.unshift({
       type: 'sold',
-      text: `SOLD! ${soldPlayer.name} → ${winnerCode} (${formatCr(finalPrice)})`
+      text: `SOLD! ${finishedPlayer.name} → ${winnerCode} (${formatCr(finalPrice)})`
     });
-
     state.history.unshift({
-      player: soldPlayer.name,
-      overseas: soldPlayer.overseas,
-      role: soldPlayer.role,
+      player: finishedPlayer.name,
+      overseas: finishedPlayer.overseas,
+      role: finishedPlayer.role,
       status: 'SOLD',
       team: winnerCode,
       price: finalPrice,
       pass: state.passNumber
     });
+  }
 
-    saveState(state);
+  saveState(state);
+}
+
+function checkLotResolution(state) {
+  const lot = state.currentLot;
+  if (!lot) return false;
+  if (lot.status === 'SOLD' || lot.status === 'UNSOLD') return true;
+
+  const reqBid = getNextRequiredBid(lot);
+  lot.activeTeams = lot.activeTeams.filter(code => {
+    if (code === lot.highestBidder) return true;
+    const ok = isTeamEligibleForBid(state, code, lot.player, reqBid);
+    if (!ok && !lot.passedTeams.includes(code)) {
+      lot.passedTeams.push(code);
+    }
+    return ok;
+  });
+
+  if (!lot.highestBidder && lot.activeTeams.length === 0) {
+    finalizeLot(state, 'UNSOLD');
+    return true;
+  }
+
+  const challengers = lot.activeTeams.filter(c => c !== lot.highestBidder);
+  if (lot.highestBidder && challengers.length === 0) {
+    finalizeLot(state, 'SOLD');
     return true;
   }
 
@@ -474,7 +483,9 @@ function executePass(state, teamCode, isUserLeave = false) {
   if (!lot || lot.status !== 'BIDDING') return;
 
   lot.activeTeams = lot.activeTeams.filter(c => c !== teamCode);
-  if (!lot.passedTeams.includes(teamCode)) lot.passedTeams.push(teamCode);
+  if (!lot.passedTeams.includes(teamCode)) {
+    lot.passedTeams.push(teamCode);
+  }
 
   lot.feed.unshift({
     type: 'pass',
@@ -596,12 +607,6 @@ function initAuctionPage() {
 
     if (executeBid(currentState, currentState.userTeam)) {
       const freshState = loadState();
-      const bidEl = document.getElementById('current-bid-amount');
-      if (bidEl) {
-        bidEl.classList.remove('pulse-bid');
-        void bidEl.offsetWidth;
-        bidEl.classList.add('pulse-bid');
-      }
       renderAuctionPage(freshState);
       scheduleNextTurn(freshState);
     }
@@ -610,9 +615,14 @@ function initAuctionPage() {
   document.getElementById('leave-btn').addEventListener('click', () => {
     const currentState = loadState();
     const lot = currentState?.currentLot;
-    if (!lot || lot.status !== 'BIDDING' || !lot.activeTeams.includes(currentState.userTeam)) return;
+    if (!lot || lot.status !== 'BIDDING') return;
 
-    executePass(currentState, currentState.userTeam, true);
+    if (lot.activeTeams.includes(currentState.userTeam)) {
+      executePass(currentState, currentState.userTeam, true);
+    } else {
+      checkLotResolution(currentState);
+    }
+
     const freshState = loadState();
     renderAuctionPage(freshState);
     scheduleNextTurn(freshState);
@@ -620,6 +630,8 @@ function initAuctionPage() {
 
   document.getElementById('next-player-btn').addEventListener('click', goToNextLot);
 
+  checkLotResolution(state);
+  state = loadState();
   renderAuctionPage(state);
   scheduleNextTurn(state);
 }
@@ -634,7 +646,10 @@ function getCurrentTurnTeam(lot) {
 function scheduleNextTurn(state) {
   clearBotTimer();
   const lot = state.currentLot;
-  if (!lot || lot.status !== 'BIDDING') return;
+  if (!lot || lot.status !== 'BIDDING') {
+    renderAuctionPage(state);
+    return;
+  }
 
   if (checkLotResolution(state)) {
     renderAuctionPage(loadState());
@@ -643,7 +658,7 @@ function scheduleNextTurn(state) {
 
   const currentTurnCode = getCurrentTurnTeam(lot);
   if (!currentTurnCode) {
-    checkLotResolution(state);
+    finalizeLot(state, lot.highestBidder ? 'SOLD' : 'UNSOLD');
     renderAuctionPage(loadState());
     return;
   }
@@ -663,10 +678,19 @@ function scheduleNextTurn(state) {
 
   botTimer = setTimeout(() => {
     const freshState = loadState();
-    if (!freshState || !freshState.currentLot || freshState.currentLot.status !== 'BIDDING') return;
+    if (!freshState || !freshState.currentLot || freshState.currentLot.status !== 'BIDDING') {
+      if (freshState) renderAuctionPage(freshState);
+      return;
+    }
 
     const botCode = getCurrentTurnTeam(freshState.currentLot);
-    if (!botCode || botCode === freshState.userTeam) {
+    if (!botCode) {
+      finalizeLot(freshState, freshState.currentLot.highestBidder ? 'SOLD' : 'UNSOLD');
+      renderAuctionPage(loadState());
+      return;
+    }
+
+    if (botCode === freshState.userTeam) {
       renderAuctionPage(freshState);
       return;
     }
@@ -674,12 +698,6 @@ function scheduleNextTurn(state) {
     const action = decideBotAction(freshState, botCode);
     if (action === 'BID') {
       executeBid(freshState, botCode);
-      const bidEl = document.getElementById('current-bid-amount');
-      if (bidEl) {
-        bidEl.classList.remove('pulse-bid');
-        void bidEl.offsetWidth;
-        bidEl.classList.add('pulse-bid');
-      }
     } else {
       executePass(freshState, botCode, false);
     }
@@ -687,7 +705,7 @@ function scheduleNextTurn(state) {
     const afterTurnState = loadState();
     renderAuctionPage(afterTurnState);
     scheduleNextTurn(afterTurnState);
-  }, 600);
+  }, 550);
 }
 
 function renderAuctionPage(state) {
