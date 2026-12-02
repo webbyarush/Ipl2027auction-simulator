@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Auction — IPL 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="auction">
+  <nav class="top-nav">
+    <div class="nav-brand">
+      <img src="./image.png" alt="Logo" class="nav-logo" onerror="this.style.display='none'">
+      <span class="nav-title">IPL 2027</span>
+      <a href="https://t.me/yourklass" target="_blank" rel="noopener noreferrer" class="nav-credit">@yourklass</a>
+    </div>
+
+    <div class="nav-links">
+      <a href="auction.html" class="nav-link active">Auction</a>
+      <a href="budget.html" class="nav-link">Purse</a>
+      <a href="squads.html" class="nav-link">Squads</a>
+    </div>
+
+    <div class="nav-actions">
+      <span id="user-team-pill" class="user-pill">--</span>
+      <button id="reset-auction-btn" class="btn btn-danger-outline btn-sm">Reset</button>
+    </div>
+  </nav>
+
+  <main class="container auction-grid">
+    <!-- Primary Stage -->
+    <div class="auction-main">
+      <div class="status-strip">
+        <div>
+          <span id="pool-round-label" class="badge-gold">MAIN POOL</span>
+          <span id="player-counter" class="muted">Lot #1</span>
+        </div>
+        <div class="muted">
+          <span id="sold-count-label">Sold: 0</span> &bull; <span id="unsold-count-label">Unsold: 0</span>
+        </div>
+      </div>
+
+      <section class="stage-card">
+        <div id="stamp-overlay" class="stamp-overlay hidden">
+          <div id="stamp-badge" class="stamp-badge">SOLD</div>
+          <div id="stamp-subtext" class="stamp-subtext"></div>
+        </div>
+
+        <div class="chip-row">
+          <span id="player-category-badge" class="chip">ALL-ROUNDER</span>
+          <span id="player-origin-badge" class="chip chip-os">OVERSEAS</span>
+          <span class="chip chip-gold">BASE &#8377;2.00 Cr</span>
+        </div>
+
+        <div class="player-head">
+          <div id="player-monogram" class="monogram">BS</div>
+          <div>
+            <h1 id="player-name" class="player-name">Loading...</h1>
+            <p id="player-role-detail" class="muted">IPL 2027 Pool</p>
+          </div>
+        </div>
+
+        <div class="bid-panel">
+          <div>
+            <span class="mini-label">CURRENT BID</span>
+            <div id="current-bid-amount" class="bid-val">&#8377;2.00 Cr</div>
+            <span id="next-bid-hint" class="muted">Opening: &#8377;2.00 Cr</span>
+          </div>
+          <div class="v-line"></div>
+          <div>
+            <span class="mini-label">HIGHEST BIDDER</span>
+            <div id="current-bidder-name" class="bidder-val">NO BIDS</div>
+            <span id="turn-status-text" class="muted">Waiting...</span>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <button id="bid-btn" class="btn btn-gold btn-ctrl">
+            <span id="bid-btn-text">PLACE BID (&#8377;2.00 Cr)</span>
+          </button>
+          <button id="leave-btn" class="btn btn-charcoal btn-ctrl">
+            <span>LEAVE</span>
+          </button>
+          <button id="next-player-btn" class="btn btn-emerald btn-ctrl hidden">
+            <span>NEXT PLAYER &rarr;</span>
+          </button>
+        </div>
+
+        <div id="user-eligibility-warning" class="warn-box hidden"></div>
+      </section>
+
+      <!-- Clean Collapsible / Minimal Logs -->
+      <div class="logs-grid">
+        <section class="card">
+          <div class="card-head">
+            <h3>ROOM LOG</h3>
+            <span class="live-pill">LIVE</span>
+          </div>
+          <div id="live-bid-feed" class="scroll-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h3>DEALS</h3>
+            <span id="history-count" class="muted">0</span>
+          </div>
+          <div id="auction-history-list" class="scroll-list"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Clean Right Sidebar -->
+    <aside class="card sidebar-card">
+      <div class="card-head">
+        <h3>FRANCHISES</h3>
+        <span class="muted">Purse &bull; Sq</span>
+      </div>
+      <div id="teams-live-board" class="teams-list"></div>
+    </aside>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+  </html>
