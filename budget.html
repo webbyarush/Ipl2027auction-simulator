@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Purse &amp; Slots — IPL 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="budget">
+  <nav class="top-nav">
+    <div class="nav-brand">
+      <img src="./image.png" alt="Logo" class="nav-logo" onerror="this.style.display='none'">
+      <span class="nav-title">IPL 2027</span>
+      <a href="https://t.me/yourklass" target="_blank" rel="noopener noreferrer" class="nav-credit">@yourklass</a>
+    </div>
+
+    <div class="nav-links">
+      <a href="auction.html" class="nav-link">Auction</a>
+      <a href="budget.html" class="nav-link active">Purse</a>
+      <a href="squads.html" class="nav-link">Squads</a>
+    </div>
+
+    <div class="nav-actions">
+      <span id="user-team-pill" class="user-pill">--</span>
+      <button id="reset-auction-btn" class="btn btn-danger-outline btn-sm">Reset</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="budget-summary-strip" class="kpi-strip"></div>
+
+    <section class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>FRANCHISE</th>
+            <th>PURSE LEFT</th>
+            <th>BOUGHT</th>
+            <th>SQUAD</th>
+            <th>OVERSEAS</th>
+            <th>OPEN SLOTS</th>
+            <th>OS LEFT</th>
+          </tr>
+        </thead>
+        <tbody id="budget-table-body"></tbody>
+      </table>
+    </section>
+
+    <div id="budget-mobile-cards" class="mobile-cards"></div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
